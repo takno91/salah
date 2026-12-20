@@ -24,6 +24,7 @@ jobs:
       - name: Add adhan sounds and permissions
         run: |
           mkdir -p android/app/src/main/res/raw
+          unzip -o icons.zip -d android/app/src/main/
           cp adhan_*.mp3 android/app/src/main/res/raw/
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/></manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Sync
