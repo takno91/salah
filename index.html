@@ -39,7 +39,7 @@
   <h2 class="font-black mb-1">اتجاه القبلة</h2>
   <p id="qInfo" class="text-xs text-navy/60 mb-3"></p>
   <div class="relative w-64 h-64 mx-auto">
-   <div id="dial" class="absolute inset-0 rounded-full border-4 border-navy bg-cream transition-transform duration-200">
+   <div id="dial" class="absolute inset-0 rounded-full border-4 border-navy bg-cream will-change-transform">
     <span class="absolute top-1 left-1/2 -translate-x-1/2 text-xs font-black text-red-600">ش</span>
     <span class="absolute bottom-1 left-1/2 -translate-x-1/2 text-xs font-black">ج</span>
     <span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-black">غ</span>
@@ -197,7 +197,7 @@ function playPreview(s,m){
 }
 
 /* ---------- العرض ---------- */
-function setTab(t){tab=t;['home','qibla','adhkar','settings'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==t));renderTabs();if(t==='qibla')initCompass();if(t==='adhkar')renderAdhkar();if(t==='settings')renderSettings()}
+function setTab(t){tab=t;['home','qibla','adhkar','settings'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==t));renderTabs();t==='qibla'?initCompass():stopCompass();if(t==='adhkar')renderAdhkar();if(t==='settings')renderSettings()}
 function renderTabs(){
  $('tabs').innerHTML=[['home','🏠','الأوقات'],['qibla','🧭','القبلة'],['adhkar','📿','الأذكار'],['settings','⚙️','الإعدادات']].map(([k,i,n])=>
   `<button onclick="setTab('${k}')" class="flex flex-col items-center py-1.5 ${k===tab?'text-turquoise':'text-white/60'}"><span class="text-xl">${i}</span><span class="text-[11px] font-bold">${n}</span></button>`).join('');
@@ -234,19 +234,35 @@ function renderSettings(){
 }
 
 /* ---------- القبلة ---------- */
-let heading=null,compassOn=false;
+const OEV='ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation';
+let compassOn=false,raf=0,lastT=0,sx=0,sy=0,got=false,shown=null,unw=0,lastTxt='',noSensor=0,qb=0;
+function onOri(e){
+ const a=e.webkitCompassHeading!=null?e.webkitCompassHeading:(e.alpha!=null?(360-e.alpha)%360:null);
+ if(a==null)return;const r=a*Math.PI/180;
+ if(!got){sx=Math.sin(r);sy=Math.cos(r);got=true}else{sx+=(Math.sin(r)-sx)*0.15;sy+=(Math.cos(r)-sy)*0.15}
+}
+function frame(t){
+ raf=requestAnimationFrame(frame);
+ if(t-lastT<66||!got)return;lastT=t;
+ const h=(Math.atan2(sx,sy)*180/Math.PI+360)%360;
+ if(shown!=null){const d=((h-shown+540)%360)-180;if(Math.abs(d)<1.5)return;unw+=d}else unw=h;
+ shown=h;$('dial').style.transform='rotate('+(-unw)+'deg)';
+ const diff=Math.abs(((qb-h+540)%360)-180),tx=diff<5?'✅ أنت في اتجاه القبلة':'القبلة '+Math.round(qb)+'° — اتجاهك '+Math.round(h)+'°';
+ if(tx!==lastTxt){lastTxt=tx;$('qDeg').textContent=tx}
+}
+function stopCompass(){if(!compassOn)return;compassOn=false;window.removeEventListener(OEV,onOri,true);cancelAnimationFrame(raf);clearTimeout(noSensor)}
 function initCompass(){
  if(S.lat==null){$('qInfo').textContent='حدّد موقعك أولًا من تبويب الأوقات';return}
- const q=adhan.Qibla(new adhan.Coordinates(S.lat,S.lng));
- $('qInfo').textContent='المسافة إلى الكعبة: '+Math.round(dist(S.lat,S.lng,KAABA.lat,KAABA.lng)).toLocaleString('ar-EG')+' كم';
- $('needle').style.transform='rotate('+q+'deg)';$('qDeg').textContent='القبلة '+Math.round(q)+'° من الشمال';
- if(!compassOn){compassOn=true;
-  const h=e=>{let a=e.webkitCompassHeading!=null?e.webkitCompassHeading:(e.alpha!=null?(360-e.alpha)%360:null);if(a==null)return;heading=a;
-   $('dial').style.transform='rotate('+(-a)+'deg)';
-   const diff=Math.abs(((q-a+540)%360)-180);$('qDeg').textContent=diff<5?'✅ أنت في اتجاه القبلة':'القبلة '+Math.round(q)+'° — اتجاهك '+Math.round(a)+'°'};
-  window.addEventListener('deviceorientationabsolute',h,true);window.addEventListener('deviceorientation',h,true);
-  setTimeout(()=>{if(heading==null)$('qInfo').textContent+=' — لا يوجد حساس بوصلة، استخدم زاوية القبلة '+Math.round(q)+'° من الشمال'},2500)}
+ qb=adhan.Qibla(new adhan.Coordinates(S.lat,S.lng));
+ const km=Math.round(dist(S.lat,S.lng,KAABA.lat,KAABA.lng)).toLocaleString('ar-EG');
+ $('qInfo').textContent='المسافة إلى الكعبة: '+km+' كم';
+ $('needle').style.transform='rotate('+qb+'deg)';$('qDeg').textContent='القبلة '+Math.round(qb)+'° من الشمال';
+ if(compassOn)return;
+ compassOn=true;got=false;shown=null;lastTxt='';
+ window.addEventListener(OEV,onOri,true);raf=requestAnimationFrame(frame);
+ noSensor=setTimeout(()=>{if(!got)$('qInfo').textContent=km+' كم — لا يوجد حساس بوصلة، استخدم زاوية القبلة '+Math.round(qb)+'° من الشمال'},3000);
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCompass();else if(tab==='qibla')initCompass()});
 
 /* ---------- الأذكار ---------- */
 const AY='اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ';
