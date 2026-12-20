@@ -1,0 +1,5 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body{font-family:'Cairo',sans-serif;background:linear-gradient(135deg,#e7f3ec,#f9efe1);background-attachment:fixed;-webkit-tap-highlight-color:transparent}
+.no-scrollbar{scrollbar-width:none}.no-scrollbar::-webkit-scrollbar{display:none}
