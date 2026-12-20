@@ -1,5 +1,11 @@
 {
   "appId": "com.salah.reminder",
   "appName": "مواقيت الصلاة",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_dome",
+      "iconColor": "#38d9c0"
+    }
+  }
 }
