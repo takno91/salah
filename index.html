@@ -63,6 +63,7 @@
 </section>
 
 <section id="v-settings" class="hidden space-y-3">
+ <div id="cdBox" class="hidden bg-white rounded-3xl p-4"></div>
  <div class="bg-white rounded-3xl p-4 space-y-4">
   <h2 class="font-black border-b border-navy/10 pb-2">الأذان</h2>
   <div>
@@ -113,7 +114,7 @@ const PRAY=['fajr','dhuhr','asr','maghrib','isha'], NAME=Object.fromEntries(PR.m
 const SHEIKHS={haram:'أذان الحرم المكي',basit:'الشيخ عبد الباسط عبد الصمد',dosari:'الشيخ ياسر الدوسري'};
 const METHODS={auto:'تلقائي حسب بلدك',MuslimWorldLeague:'رابطة العالم الإسلامي',Egyptian:'الهيئة المصرية',UmmAlQura:'أم القرى (السعودية)',Dubai:'دبي',Kuwait:'الكويت',Qatar:'قطر',Karachi:'كراتشي',Singapore:'سنغافورة',Tehran:'طهران',Turkey:'تركيا',NorthAmerica:'أمريكا الشمالية',MoonsightingCommittee:'لجنة رؤية الهلال'};
 const KAABA={lat:21.4225,lng:39.8262};
-const DEF={lat:null,lng:null,method:'auto',madhab:'shafi',mode:'full',sheikh:'haram',on:{fajr:1,dhuhr:1,asr:1,maghrib:1,isha:1},ad:{morning:0,evening:0,post:0}};
+const DEF={cd:1,lat:null,lng:null,method:'auto',madhab:'shafi',mode:'full',sheikh:'haram',on:{fajr:1,dhuhr:1,asr:1,maghrib:1,isha:1},ad:{morning:0,evening:0,post:0}};
 let S=JSON.parse(JSON.stringify(DEF)),tab='home',adSet='morning',cnt={},audio=null,fired={};
 try{const s=JSON.parse(localStorage.getItem('salah_v1'));if(s)S=Object.assign(S,s,{on:Object.assign(S.on,s.on),ad:Object.assign(S.ad,s.ad)})}catch(e){}
 const save=()=>{try{localStorage.setItem('salah_v1',JSON.stringify(S))}catch(e){}};
@@ -165,8 +166,18 @@ async function makeChannels(){
 async function askPerm(){
  if(!NATIVE){toast('الإشعارات تعمل داخل التطبيق المثبّت على الهاتف');return}
  const r=await LN.requestPermissions();toast(r.display==='granted'?'تم السماح بالإشعارات ✅':'الإشعارات غير مسموحة، فعّلها من إعدادات الهاتف');resched()}
+async function pushCountdown(){
+ const P=CAP.Plugins.PrayerCountdown;if(!P)return;
+ try{
+  if(!S.cd){await P.stop();return}
+  const a=[],n=Date.now();
+  for(let d=0;d<20;d++){const t=calc(day(d));PRAY.forEach(p=>{if(t[p].getTime()>n)a.push({n:NAME[p],t:t[p].getTime(),l:hm(t[p])})})}
+  a.sort((x,y)=>x.t-y.t);await P.update({items:JSON.stringify(a)});
+ }catch(e){}
+}
+function toggleCd(){S.cd=S.cd?0:1;save();renderSettings();pushCountdown()}
 async function resched(){
- if(!NATIVE||S.lat==null)return;
+ if(!NATIVE||S.lat==null)return;pushCountdown();
  try{
   await makeChannels();
   const pend=await LN.getPending();if(pend.notifications.length)await LN.cancel({notifications:pend.notifications});
@@ -225,6 +236,7 @@ function togglePray(p){S.on[p]=S.on[p]?0:1;save();render();resched()}
 function setOpt(k,v){S[k]=v;save();render();resched()}
 
 function renderSettings(){
+ if(NATIVE){$('cdBox').classList.remove('hidden');$('cdBox').innerHTML=`<div class="flex items-center justify-between gap-2"><div><span class="font-bold text-sm block">⏳ عدّاد الصلاة القادمة</span><span class="text-xs text-navy/50">يظهر في شريط الإشعارات بوقت متبقٍ ينقص تلقائيًا</span></div>${sw(S.cd,'toggleCd()')}</div>`}
  $('modeBtns').innerHTML=[['full','أذان كامل'],['short','أذان مختصر']].map(([m,n])=>`<button onclick="setOpt('mode','${m}');renderSettings()" class="py-2.5 rounded-2xl font-black text-sm ${S.mode===m?'bg-navy text-white':'bg-cream text-navy'}">${n}</button>`).join('');
  $('sheikhs').innerHTML=Object.entries(SHEIKHS).map(([k,n])=>`<div class="flex items-center gap-2 p-2 rounded-2xl border-2 ${S.sheikh===k?'border-turquoise bg-turquoise/10':'border-transparent bg-cream'}">
   <button onclick="setOpt('sheikh','${k}');renderSettings()" class="flex-1 text-right font-bold text-sm">${S.sheikh===k?'✅ ':''}${n}</button>
