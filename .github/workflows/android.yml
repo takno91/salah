@@ -19,21 +19,31 @@ jobs:
         run: npm install
       - name: Build web assets
         run: npm run build:web
-      - name: Add Android platform
-        run: npx cap add android
-      - name: Add adhan sounds and permissions
+      - name: Build Android (with countdown, fallback without it)
         run: |
-          mkdir -p android/app/src/main/res/raw
-          unzip -o icons.zip -d android/app/src/main/
-          cp adhan_*.mp3 android/app/src/main/res/raw/
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/></manifest>#' android/app/src/main/AndroidManifest.xml
-      - name: Sync
-        run: npx cap sync android
-      - name: Build debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          prep() {
+            rm -rf android
+            npx cap add android
+            mkdir -p android/app/src/main/res/raw
+            cp adhan_*.mp3 android/app/src/main/res/raw/
+            unzip -o icons.zip -d android/app/src/main/
+            sed -i 's#</manifest>#<uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/></manifest>#' $MANIFEST
+            if [ "$1" = "full" ]; then
+              cp *.java android/app/src/main/java/com/salah/reminder/
+              sed -i 's#</application>#<receiver android:name=".CountdownReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver></application>#' $MANIFEST
+            fi
+            npx cap sync android
+          }
+          build() {
+            (cd android && chmod +x gradlew && ./gradlew assembleDebug)
+          }
+          prep full
+          if ! build; then
+            echo "::warning::Countdown build failed, building without the notification countdown"
+            prep basic
+            build
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
